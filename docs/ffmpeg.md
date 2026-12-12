@@ -10,7 +10,7 @@
 | 第三者配布の LGPL バイナリ           | バイナリごとの構成、正確な対応ソース、外部ライブラリ、macOS / Windows の提供範囲を継続管理する必要があります。今回の用途には機能が多いため不採用です。 |
 | **公式ソースから用途を絞ってビルド** | **採用**。両 OS で同じバージョンと機能を指定でき、使用したソースそのものを同梱できます。                                                               |
 
-FFmpeg **8.0.3** の公式リリースアーカイブを使います。固定 URL と SHA-256 は `scripts/ffmpeg/source.json`、configure 引数は `scripts/ffmpeg/config.mjs` が正です。バイナリの「最新版」を自動取得する処理はありません。
+FFmpeg **8.0.4** の公式リリースアーカイブを使います。固定 URL と SHA-256 は `scripts/ffmpeg/source.json`、configure 引数は `scripts/ffmpeg/config.mjs` が正です。バイナリの「最新版」を自動取得する処理はありません。
 
 GPL、nonfree、version3、外部ライブラリの自動検出、ネットワークを無効にします。fMP4 / MPEG-TS / H.264 / AAC の解析、ファイル・パイプ入出力、MPEG-TS 出力、必要な bitstream filter を有効にします。H.264 / AAC デコーダはストリーム情報の解析と検証に使います。プレビュー用に H.264 キーフレームのデコード、swscale / scale、MJPEG エンコーダと image2pipe 出力も有効にします。録画の引数は従来どおり `-c copy` です。
 
@@ -27,7 +27,7 @@ GPL、nonfree、version3、外部ライブラリの自動検出、ネットワ�
 | `COPYING.LGPLv2.1`                                                   | 採用版のライセンス本文を無改変で同梱                                                                     |
 | `LICENSE.md`                                                         | 上流のライセンス説明を無改変で同梱 (無効な GPL 機能の説明も含む)                                         |
 | `NOTICE.txt`                                                         | FFmpeg 開発者の著作権表示、適用ライセンス、免責、ソースの所在、差し替え方法、商標                        |
-| `source/ffmpeg-8.0.3.tar.xz`                                         | 実際にビルドした無変更の完全な公式ソース。個別ファイルの著作権表示・MIT/BSD 等の許諾文も保持             |
+| `source/ffmpeg-8.0.4.tar.xz`                                         | 実際にビルドした無変更の完全な公式ソース。個別ファイルの著作権表示・MIT/BSD 等の許諾文も保持             |
 | `source/packaging/`                                                  | 実際に使ったビルドスクリプト、固定ソース情報とスクリプトの MIT 許諾文                                    |
 | `source/rebuild.sh`                                                  | 実行した configure 引数と make による再ビルド手順                                                        |
 | `source/config.h`, `config_components.h`, `config.mak`, `config.log` | 実際に生成された構成と検出ログ                                                                           |
@@ -88,9 +88,9 @@ FFmpeg のライセンスと同梱ソースの所在は README とアプリ内�
 
 ## 参考
 
-- [FFmpeg 8.0.3 の LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/LICENSE.md)
-- [FFmpeg 8.0.3 の COPYING.LGPLv2.1](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/COPYING.LGPLv2.1)
-- [FFmpeg 8.0.3 の configure](https://github.com/FFmpeg/FFmpeg/blob/n8.0.3/configure)
+- [FFmpeg 8.0.4 の LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/n8.0.4/LICENSE.md)
+- [FFmpeg 8.0.4 の COPYING.LGPLv2.1](https://github.com/FFmpeg/FFmpeg/blob/n8.0.4/COPYING.LGPLv2.1)
+- [FFmpeg 8.0.4 の configure](https://github.com/FFmpeg/FFmpeg/blob/n8.0.4/configure)
 - [FFmpeg の公式リリース一覧](https://ffmpeg.org/releases/)
 - [BtbN/FFmpeg-Builds (第三者ビルドの比較)](https://github.com/BtbN/FFmpeg-Builds)
 - [MSYS2 GCC ランタイムのパッケージ情報](https://packages.msys2.org/packages/mingw-w64-ucrt-x86_64-gcc-libs)

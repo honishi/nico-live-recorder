@@ -123,8 +123,8 @@ for (const scenario of [
         assert.equal(recording.state, 'done');
       }
       const dispatches = await app.mainEvaluate('__nlrTest.networkDispatches');
-      assert.ok(dispatches.native > 0, 'HLS must use the native dispatcher');
-      assert.ok(dispatches.npm > 0, 'program/comments must use the npm dispatcher');
+      assert.ok(dispatches.watch > 0, '番組ページの request が npm 版 Agent を通ること');
+      assert.ok(dispatches.segments > 0, 'HLS の fetch が npm 版 Agent を通ること');
       assert.deepEqual(app.errors, []);
       assert.deepEqual(
         await app.evaluate(

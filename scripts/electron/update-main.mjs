@@ -40,6 +40,8 @@ export function prepareUpdateMain(
     nativeUpdater.quitAndInstall = forbidden;
   } else autoUpdater.doInstall = forbidden;
   app.whenReady().then(() => {
+    // main が設定した Agent を bootstrap 前に再び隔離する。
+    setGlobalDispatcher(agent);
     const allowedOrigins = new Set([origin, downloadOrigin]);
     for (const target of [session.defaultSession, session.fromPartition('electron-updater')]) {
       target.webRequest.onBeforeRequest((details, callback) => {

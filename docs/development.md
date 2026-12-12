@@ -36,14 +36,16 @@ nico-live-recorder の仕組み、開発の手順、コード構成、リリー�
 Node のバージョンは `.node-version` に固定しています (nodenv などで自動的に切り替わります)。
 Electron 45 が内蔵する Node と同じ 24 系で、`min-release-age` などに使う npm 11 が同梱されます。
 
-開発・CI 用 Node.js は 2026-10-21 のセキュリティ修正版 24.22.1 に固定しています。
+開発・CI 用 Node.js は 24.24.0 に固定しています。
 配布アプリの Node.js は Electron が内蔵するため、`.node-version` の更新だけでは変更されません。
-Electron は 45.2.1 に完全固定し、内蔵 Node.js 24.22.1・Undici 7.30.1 を使います。
-HTTP 応答・WebSocket の DoS 修正が内蔵版に取り込まれたため、44.9.3 向けに導入した
-`install()` によるグローバル通信 API の差し替えは撤去しました。
-`fetch`・`WebSocket` と関連する `Request`・`Response` 等は、アプリもテストも内蔵実装を使います。
-依存パッケージの Undici 8.12.2 は `vendor/nico-client/internal/httpClient.ts` が直接使うため維持します。
+Electron は 45.6.1 に固定しています（内蔵 Node.js 24.23.0・Undici 7.30.2）。
+メインプロセスの起動時に npm 版 Undici 8.14.1 の `setGlobalDispatcher(new Agent())` を実行し、
+内蔵 `fetch` と `vendor/nico-client/internal/httpClient.ts` の `request` で HTTP 処理を共有します。
+`install()` は使わず、グローバルの `fetch`・`WebSocket`・`Request`・`Response` は内蔵実装を維持します。
 Node.js のスクリプトは `.node-version` の修正版を使って実行してください。
+
+2026-12-12 の更新では、ユーザーの承認により `ws@8.23.2` だけを公開後7日間の導入制限の例外としました。
+`.npmrc` の制限は維持しています。
 
 2026-10-22 の Undici 8.12.2 導入と、Electron 44.9.3 導入では、対象パッケージだけ
 公開後7日間の導入制限を例外にしました。44.9.3 で取り込んだ eMudhra 対策の
@@ -135,12 +137,19 @@ ASAR外の配置を維持しています。FFmpegへ渡すのはパイプで、A
 Windows・macOSの配布形式と残る手動確認は [issue #48](https://github.com/honishi/nico-live-recorder/issues/48)
 の対応PRに記録します。起動性能は未測定です。
 
+2026-12-12 の Electron 45.6.1 更新では、内蔵 Undici 7.30.2 が
+[HTTP/1.1 応答の読み取り中の切断でプロセスが終了する問題](https://github.com/nodejs/undici/security/advisories/GHSA-h5rf-4xrf-76mc)
+の影響を受けるため、起動時に修正済みの Agent を明示的に設定しました。
+依存の読み込み順で使用する Agent が変わるので、内蔵版が先に初期化される場合も検証します。
+内蔵版に 7.30.4 相当の修正が入ったら、明示設定を外せるか再評価してください。
+
 今後の Electron 更新でも、次の確認を行ってください。
 
 1. Electron 実体の `process.versions.node`・`process.versions.undici` と修正履歴を確認します。開発・CI 用 Node.js の更新だけでは配布アプリの修正状況を判断できません。
 2. Electron 内蔵の通信 API で、`test/core/network-runtime.test.js` の不正な圧縮指定・途中切断から回復し、後続の通信と正常な Brotli 展開が成功することを確認します。WebSocket の接続・送受信・切断と、隔離した設定・保存先で録画と停止も検証します。通常の Vitest の成功だけで Electron 内蔵版の検証を代用しないでください。
 3. ログインが必要な push 通知・フォロー監視は人間に確認を依頼します。
 4. 外部 `undici` は HTTP クライアントから直接使うため削除せず、開発・CI 用の `.node-version` とともに修正済みバージョンを維持します。
+5. `npm run test:electron:packaged -- <配布版の実行ファイル>` で、番組ページと HLS セグメントの取得がメインプロセスで設定した npm 版 Agent を通ることを確認します。
 
 ### Electron のメジャー移行・異常終了の回帰テスト
 
@@ -216,6 +225,7 @@ AES-128-CBCのIV生成と復号は `core/nico/hls-crypto.ts` を共用します�
 ### 録画カードのプレビュー
 
 FFmpeg 8.0.3を`--disable-x86asm`付きでビルドすると、x86の縮小処理でピンクや緑の画像になる既知の不具合があります（[上流の修正](https://github.com/FFmpeg/FFmpeg/commit/62285be0096319310d7012bbab1739db79926c4d)）。`scale`に`flags=bicubic+accurate_rnd`を指定し、問題のMMX処理経路を避けます。macOS上のx86版で同じ症状と回避策の有効性を確認しました。
+8.0.4 の公式ソースでもこの修正は未反映のため、回避策を維持します。Windows x64 では `npm run ffmpeg:verify` で縮小後の赤・緑・青・白を確認してください。
 
 `npm run ffmpeg:verify`は、合成した4色の640×360映像を配布用FFmpegと本番の画像生成関数で320×180へ縮小し、寸法と画素の色まで検証します。FFmpegは色が壊れていても終了コード0と正常なJPEGマーカーを返すため、それらだけでは十分ではありません。検証専用の開発依存`jpeg-js`でJPEGを独立にデコードし、macOS・Windowsのビルド後・パッケージ後の検証に使用します。
 
