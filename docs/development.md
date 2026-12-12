@@ -44,8 +44,10 @@ Electron は 45.6.1 に固定しています（内蔵 Node.js 24.23.0・Undici 7
 `install()` は使わず、グローバルの `fetch`・`WebSocket`・`Request`・`Response` は内蔵実装を維持します。
 Node.js のスクリプトは `.node-version` の修正版を使って実行してください。
 
-2026-12-12 の更新では、ユーザーの承認により `ws@8.23.2` だけを公開後7日間の導入制限の例外としました。
-`.npmrc` の制限は維持しています。
+2026-12-12 の更新では、ユーザーの承認により `ws@8.23.2` と `js-yaml@4.3.3` に限り、
+公開後7日間の導入制限の例外としました。`.npmrc` の制限は維持しています。
+`js-yaml` は配布版の electron-updater も更新情報の解析に使うため、
+[YAML 解析時の過剰なリソース消費への修正](https://github.com/nodeca/js-yaml/security/advisories/GHSA-2xrw-5p2q-h55j)を取り込みました。
 
 2026-10-22 の Undici 8.12.2 導入と、Electron 44.9.3 導入では、対象パッケージだけ
 公開後7日間の導入制限を例外にしました。44.9.3 で取り込んだ eMudhra 対策の
