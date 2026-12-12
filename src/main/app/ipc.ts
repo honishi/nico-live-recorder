@@ -43,7 +43,12 @@ function pickSettingsPatch(patch: Partial<AppSettings>): Partial<AppSettings> {
   if (typeof patch.minFreeSpaceGb === 'number' && Number.isFinite(patch.minFreeSpaceGb)) {
     allowed.minFreeSpaceGb = clampInt(patch.minFreeSpaceGb, MIN_FREE_SPACE_GB);
   }
-  for (const key of ['recordOngoingOnStart', 'pushEnabled', 'notificationsEnabled'] as const) {
+  for (const key of [
+    'recordOngoingOnStart',
+    'pushEnabled',
+    'notificationsEnabled',
+    'allowPrerelease',
+  ] as const) {
     if (typeof patch[key] === 'boolean') {
       allowed[key] = patch[key];
     }

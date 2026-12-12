@@ -217,6 +217,7 @@ async function bootstrap(): Promise<void> {
         app.quit();
       },
     },
+    () => settings.get().allowPrerelease,
   );
   const ctx = {
     version: app.getVersion(),

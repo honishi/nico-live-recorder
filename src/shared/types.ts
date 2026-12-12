@@ -41,6 +41,8 @@ export interface AppSettings {
   recordOngoingOnStart: boolean;
   pushEnabled: boolean;
   notificationsEnabled: boolean;
+  /** 開発者が自動更新を確認するため、公開済みのプレリリースも取得する */
+  allowPrerelease: boolean;
   /** 保存先の空き容量がこの GB を下回ったら警告する。0 なら確認しない */
   minFreeSpaceGb: number;
   ui: UiState;
