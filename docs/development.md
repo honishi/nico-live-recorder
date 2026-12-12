@@ -36,14 +36,18 @@ nico-live-recorder の仕組み、開発の手順、コード構成、リリー�
 Node のバージョンは `.node-version` に固定しています (nodenv などで自動的に切り替わります)。
 Electron 45 が内蔵する Node と同じ 24 系で、`min-release-age` などに使う npm 11 が同梱されます。
 
-開発・CI 用 Node.js は 2026-10-21 のセキュリティ修正版 24.22.1 に固定しています。
+開発・CI 用 Node.js は 24.24.0 に固定しています。
 配布アプリの Node.js は Electron が内蔵するため、`.node-version` の更新だけでは変更されません。
-Electron は 45.2.1 に完全固定し、内蔵 Node.js 24.22.1・Undici 7.30.1 を使います。
-HTTP 応答・WebSocket の DoS 修正が内蔵版に取り込まれたため、44.9.3 向けに導入した
-`install()` によるグローバル通信 API の差し替えは撤去しました。
-`fetch`・`WebSocket` と関連する `Request`・`Response` 等は、アプリもテストも内蔵実装を使います。
-依存パッケージの Undici 8.12.2 は `vendor/nico-client/internal/httpClient.ts` が直接使うため維持します。
+Electron は 45.6.1 に固定しています（内蔵 Node.js 24.23.0・Undici 7.30.2）。
+メインプロセスの起動時に npm 版 Undici 8.14.1 の `setGlobalDispatcher(new Agent())` を実行し、
+内蔵 `fetch` と `vendor/nico-client/internal/httpClient.ts` の `request` で HTTP 処理を共有します。
+`install()` は使わず、グローバルの `fetch`・`WebSocket`・`Request`・`Response` は内蔵実装を維持します。
 Node.js のスクリプトは `.node-version` の修正版を使って実行してください。
+
+2026-12-12 の更新では、ユーザーの承認により `ws@8.23.2` と `js-yaml@4.3.3` に限り、
+公開後7日間の導入制限の例外としました。`.npmrc` の制限は維持しています。
+`js-yaml` は配布版の electron-updater も更新情報の解析に使うため、
+[YAML 解析時の過剰なリソース消費への修正](https://github.com/nodeca/js-yaml/security/advisories/GHSA-2xrw-5p2q-h55j)を取り込みました。
 
 2026-10-22 の Undici 8.12.2 導入と、Electron 44.9.3 導入では、対象パッケージだけ
 公開後7日間の導入制限を例外にしました。44.9.3 で取り込んだ eMudhra 対策の
@@ -135,12 +139,19 @@ ASAR外の配置を維持しています。FFmpegへ渡すのはパイプで、A
 Windows・macOSの配布形式と残る手動確認は [issue #48](https://github.com/honishi/nico-live-recorder/issues/48)
 の対応PRに記録します。起動性能は未測定です。
 
+2026-12-12 の Electron 45.6.1 更新では、内蔵 Undici 7.30.2 が
+[HTTP/1.1 応答の読み取り中の切断でプロセスが終了する問題](https://github.com/nodejs/undici/security/advisories/GHSA-h5rf-4xrf-76mc)
+の影響を受けるため、起動時に修正済みの Agent を明示的に設定しました。
+依存の読み込み順で使用する Agent が変わるので、内蔵版が先に初期化される場合も検証します。
+内蔵版に 7.30.4 相当の修正が入ったら、明示設定を外せるか再評価してください。
+
 今後の Electron 更新でも、次の確認を行ってください。
 
 1. Electron 実体の `process.versions.node`・`process.versions.undici` と修正履歴を確認します。開発・CI 用 Node.js の更新だけでは配布アプリの修正状況を判断できません。
 2. Electron 内蔵の通信 API で、`test/core/network-runtime.test.js` の不正な圧縮指定・途中切断から回復し、後続の通信と正常な Brotli 展開が成功することを確認します。WebSocket の接続・送受信・切断と、隔離した設定・保存先で録画と停止も検証します。通常の Vitest の成功だけで Electron 内蔵版の検証を代用しないでください。
 3. ログインが必要な push 通知・フォロー監視は人間に確認を依頼します。
 4. 外部 `undici` は HTTP クライアントから直接使うため削除せず、開発・CI 用の `.node-version` とともに修正済みバージョンを維持します。
+5. `npm run test:electron:packaged -- <配布版の実行ファイル>` で、番組ページと HLS セグメントの取得がメインプロセスで設定した npm 版 Agent を通ることを確認します。
 
 ### Electron のメジャー移行・異常終了の回帰テスト
 
@@ -216,6 +227,7 @@ AES-128-CBCのIV生成と復号は `core/nico/hls-crypto.ts` を共用します�
 ### 録画カードのプレビュー
 
 FFmpeg 8.0.3を`--disable-x86asm`付きでビルドすると、x86の縮小処理でピンクや緑の画像になる既知の不具合があります（[上流の修正](https://github.com/FFmpeg/FFmpeg/commit/62285be0096319310d7012bbab1739db79926c4d)）。`scale`に`flags=bicubic+accurate_rnd`を指定し、問題のMMX処理経路を避けます。macOS上のx86版で同じ症状と回避策の有効性を確認しました。
+8.0.4 の公式ソースでもこの修正は未反映のため、回避策を維持します。Windows x64 では `npm run ffmpeg:verify` で縮小後の赤・緑・青・白を確認してください。
 
 `npm run ffmpeg:verify`は、合成した4色の640×360映像を配布用FFmpegと本番の画像生成関数で320×180へ縮小し、寸法と画素の色まで検証します。FFmpegは色が壊れていても終了コード0と正常なJPEGマーカーを返すため、それらだけでは十分ではありません。検証専用の開発依存`jpeg-js`でJPEGを独立にデコードし、macOS・Windowsのビルド後・パッケージ後の検証に使用します。
 
@@ -295,7 +307,8 @@ macOSの通知にはアプリの署名が必要です。`npm run dev` で使う 
 
 ### アプリの自動更新
 
-- `electron-updater` が公開 GitHub Releases の正式版を起動時と6時間ごとに確認し、ダウンロードします。手動確認も同じ処理へ合流させ、最低60秒の間隔を設けます。HTTP の403 / 429では1時間待ちます。分類はエラーの `code` / `statusCode` を優先し、それらを失うライブラリのラッパーでは既知の HTTP エラー形式だけを読みます。スタックの行番号や URL の数字は判定に使いません。開発起動と配布対象外のOSでは通信も適用も無効です。
+- `electron-updater` が起動時と6時間ごとに GitHub Releases の更新を確認し、ダウンロードします。既定では正式版のみを対象にします。手動確認も同じ処理へ合流させ、最低60秒の間隔を設けます。HTTP の403 / 429では1時間待ちます。分類はエラーの `code` / `statusCode` を優先し、それらを失うライブラリのラッパーでは既知の HTTP エラー形式だけを読みます。スタックの行番号や URL の数字は判定に使いません。開発起動と配布対象外のOSでは通信も適用も無効です。
+- 設定の「プレリリース版も更新対象に含める」をオンにすると、次の確認から `allowPrerelease` が有効になります。設定は再起動後も保持します。オフに戻しても進行中の確認や取得済みの更新には影響しません。
 - `UpdateChecker` が更新状態・進捗を IPC で配信し、画面上部の「再起動して更新」から適用します。`quitAndInstall(true, true)` で Windows のインストーラーをサイレント実行し、更新後に再起動します。`autoInstallOnAppQuit = false` により通常終了では適用せず、macOS の Squirrel への引き渡しも明示操作まで遅らせます。
 - 更新ボタンは押下直後から「更新を開始しています…」と表示して非活性にし、受付応答後も維持します。受付されなかった場合や IPC エラーでは案内して再操作可能にします。メイン側も最初の受付で `installing` に遷移し、重複要求では追加の適用を開始しません。
 - 適用直前に `RecordingManager.prepareForUpdate()` で開始処理中も含めた未完了ジョブを確認し、同じ同期処理内で新規録画の受付を閉じます。ライブの再接続待ち、映像取得後のコメント保存、タイムシフトも未完了ジョブに含まれます。ブロックされた場合は自動で再起動せず、完了後の再操作を待ちます。受付後の検知と、既に待機していた検知の再試行は打ち切り、意図的な録画拒否を警告・エラーにしません。
@@ -304,7 +317,7 @@ macOSの通知にはアプリの署名が必要です。`npm run dev` で使う 
 - 適用エラーまたは保存待ちを含む120秒の無応答では、通常の再起動を要求します。遅延したネイティブ更新イベントとの競合を防ぐため、同じプロセスでは録画受付を再開しません。確認・DL の失敗では録画・監視を止めません。
 - 配信元は `electron-builder.yml` の `publish` に固定しています。アプリは生成された `app-update.yml` を読みます。ニコニコ用とは別の一時セッションで通信し、GitHub のトークンはアプリに持たせません。fork の配布先を変える場合は publish、更新画面のリリースURL、成果物の検証条件を合わせて変更します。
 - Release CI は従来どおり `--publish never` でビルド・署名・公証し、検証後に下書きへ添付します。インストーラーに加え `latest.yml` / `latest-mac.yml` と `*.blockmap` を公開します。更新情報のバージョン・サイズ・SHA-512、差分ファイル、アプリ内の配信元も `ffmpeg:verify-artifacts` で検証します。両OSのジョブ完了後に正式公開してください。
-- `package.json` のバージョンと `v` 始まりのタグを一致させ、正式リリースを Latest にします。下書き・プレリリース・ダウングレードは対象外です。旧版に更新機能はないので、導入版への初回移行は手動です。
+- `package.json` のバージョンと `v` 始まりのタグを一致させ、正式リリースを Latest にします。下書きとダウングレードは常に対象外です。旧版に更新機能はないので、導入版への初回移行は手動です。
 
 Windows の全ユーザー向けインストールでは、更新時も UAC の承認が必要になる場合があります。インストーラー起動後に元のアプリが終了するため、その後の UAC 拒否やインストーラー内の中断はアプリ側で復旧できず、監視が停止したままになる可能性があります。手動で起動して監視の再開を確認する必要があります。
 
@@ -313,6 +326,10 @@ Windows の全ユーザー向けインストールでは、更新時も UAC の�
 現在の Windows 配布は未署名です。生成される `app-update.yml` に `publisherName` がないため、electron-updater はインストーラーの発行者署名を検証しません。HTTPS と GitHub Releases の `latest.yml` に記録された SHA-512 で配信・ファイル整合性を確認しますが、発行者署名による確認とは異なります。
 
 #### 更新の検証
+
+公開予定の成果物で試す場合は、両 OS の Release ジョブ完了後に下書きを Pre-release として公開します。この時点で誰でもダウンロードできます。
+設定項目のある旧版でプレリリースを有効にして「更新を確認」を押し、更新後のバージョンと設定・履歴の保持を確認します。
+問題がなければ同じタグと添付ファイルのまま Pre-release を解除し、Latest にします。同じバージョンは再取得されないため、修正が必要な場合はバージョンを上げます。
 
 Windows の試験用ビルド・環境分離・手動操作・記録方法は [Windows 自動更新の試験手順](windows-update-testing.md) にまとめています。2026-09-12の停止調査から最終試験までの結果と判断の根拠は [調査・検証記録](windows-update-investigation-2026-09-12.md) を参照してください。
 

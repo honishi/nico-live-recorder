@@ -16,6 +16,7 @@ export function defaultSettings(defaultOutputDir: string): AppSettings {
     recordOngoingOnStart: true,
     pushEnabled: true,
     notificationsEnabled: true,
+    allowPrerelease: false,
     minFreeSpaceGb: MIN_FREE_SPACE_GB.default,
     ui: defaultUiState(),
   };
@@ -193,6 +194,7 @@ export class SettingsStore extends EventEmitter<{
         recordOngoingOnStart: booleanOr(raw.recordOngoingOnStart, defaults.recordOngoingOnStart),
         pushEnabled: booleanOr(raw.pushEnabled, defaults.pushEnabled),
         notificationsEnabled: booleanOr(raw.notificationsEnabled, defaults.notificationsEnabled),
+        allowPrerelease: booleanOr(raw.allowPrerelease, defaults.allowPrerelease),
         window:
           typeof raw.window === 'object' && raw.window !== null
             ? (raw.window as WindowBounds)

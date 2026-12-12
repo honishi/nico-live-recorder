@@ -28,7 +28,19 @@ describe('SettingsStore', () => {
   test('ファイルが無ければ既定値で始まり、書き込むまでファイルを作らない', () => {
     const store = new SettingsStore(filePath, '/videos');
     expect(store.get()).toEqual(defaultSettings('/videos'));
+    expect(store.get().allowPrerelease).toBe(false);
     expect(fs.existsSync(filePath)).toBe(false);
+  });
+
+  test('旧設定ではプレリリースを取得せず、明示的なオンとオフを再起動後も保つ', () => {
+    fs.writeFileSync(filePath, JSON.stringify({ pollIntervalSec: 45 }));
+    const store = new SettingsStore(filePath, '/videos');
+    expect(store.get()).toMatchObject({ pollIntervalSec: 45, allowPrerelease: false });
+    store.update({ allowPrerelease: true });
+    const reopened = new SettingsStore(filePath, '/videos');
+    expect(reopened.get().allowPrerelease).toBe(true);
+    reopened.update({ allowPrerelease: false });
+    expect(new SettingsStore(filePath, '/videos').get().allowPrerelease).toBe(false);
   });
 
   test('update は保存して change を発火し、再読み込みで同じ内容になる', () => {
@@ -244,6 +256,7 @@ describe('SettingsStore', () => {
         minFreeSpaceGb: 'lots',
         pushEnabled: 'yes',
         notificationsEnabled: 0,
+        allowPrerelease: 'true',
         outputDir: '',
         window: 'no',
       }),
@@ -254,6 +267,7 @@ describe('SettingsStore', () => {
       minFreeSpaceGb: 5,
       pushEnabled: true,
       notificationsEnabled: true,
+      allowPrerelease: false,
       outputDir: '/videos',
       window: undefined,
     });

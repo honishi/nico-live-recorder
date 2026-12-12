@@ -10,6 +10,7 @@ await runElectronScenario('smoke', async ({ work, launch }) => {
   const settings = await first.evaluate('window.api.getSettings()');
   assert.equal(settings.outputDir, path.join(work, 'recordings'));
   assert.deepEqual(settings.targets, []);
+  assert.equal(settings.allowPrerelease, false);
   assert.equal((await first.evaluate('window.api.getStatus()')).auth.loggedIn, false);
   assert.equal(await first.evaluate('typeof window.require'), 'undefined');
 
@@ -25,6 +26,11 @@ await runElectronScenario('smoke', async ({ work, launch }) => {
       `document.querySelector('.tab.active')?.textContent.trim() === ${JSON.stringify(label)}`,
     );
   }
+  // 更新対象を画面から切り替え、保存後の設定通知でチェックが反映されるのを待つ。
+  const prerelease = 'document.querySelector(".settings input[name=allowPrerelease]")';
+  await first.waitForDom(`${prerelease}?.checked === false`);
+  await first.evaluate(`${prerelease}.click()`);
+  await first.waitForDom(`${prerelease}?.checked === true`);
   const changed = await first.evaluate(`new Promise((resolve, reject) => {
     const unsubscribe = window.api.onSettingsChanged(() => {
       unsubscribe();
@@ -47,8 +53,16 @@ await runElectronScenario('smoke', async ({ work, launch }) => {
   const second = await launch();
   const restored = await second.evaluate('window.api.getSettings()');
   assert.equal(restored.pollIntervalSec, 45);
+  assert.equal(restored.allowPrerelease, true);
   assert.equal(restored.ui.tab, 'settings');
   await second.waitForDom('document.querySelector(".settings input[type=number]")?.value === "45"');
+  await second.waitForDom(`${prerelease}?.checked === true`);
+  await second.evaluate(`${prerelease}.click()`);
+  await second.waitForDom(`${prerelease}?.checked === false`);
+  assert.equal(
+    await second.evaluate('window.api.getSettings().then(s => s.allowPrerelease)'),
+    false,
+  );
   assert.deepEqual(second.errors, []);
   assert.deepEqual(
     await second.evaluate(

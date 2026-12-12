@@ -51,7 +51,9 @@ export function SettingsTab({
     updateText = '更新を確認できませんでした';
   }
 
-  const toggle = (key: 'recordOngoingOnStart' | 'pushEnabled' | 'notificationsEnabled'): void => {
+  const toggle = (
+    key: 'recordOngoingOnStart' | 'pushEnabled' | 'notificationsEnabled' | 'allowPrerelease',
+  ): void => {
     void window.api.updateSettings({ [key]: !settings[key] });
   };
   const choose = async (): Promise<void> => {
@@ -264,6 +266,19 @@ export function SettingsTab({
               更新を確認
             </button>
           </div>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              className="checkbox"
+              name="allowPrerelease"
+              checked={settings.allowPrerelease}
+              onChange={() => toggle('allowPrerelease')}
+            />
+            <span className="text">
+              プレリリース版も更新対象に含める
+              <span className="help">動作確認用の設定です。通常はオフのままお使いください。</span>
+            </span>
+          </label>
         </div>
       </section>
     </div>

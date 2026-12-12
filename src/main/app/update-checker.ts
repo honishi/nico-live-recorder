@@ -105,6 +105,7 @@ export class UpdateChecker extends EventEmitter {
     private readonly updater: UpdateDriver | undefined,
     private readonly logger: Logger,
     private readonly installation: UpdateInstallation,
+    private readonly getAllowPrerelease: () => boolean = () => false,
   ) {
     super();
     if (!updater) {
@@ -172,16 +173,18 @@ export class UpdateChecker extends EventEmitter {
     ) {
       return Promise.resolve(this.getStatus());
     }
-    this.inFlight = this.checkRelease().finally(() => {
+    this.inFlight = this.checkRelease(this.updater).finally(() => {
       this.inFlight = undefined;
     });
     return this.inFlight;
   }
 
-  private async checkRelease(): Promise<UpdateStatus> {
+  private async checkRelease(updater: UpdateDriver): Promise<UpdateStatus> {
     this.publish({ checking: true, progress: undefined });
     try {
-      const result = await this.updater!.checkForUpdates();
+      // 確認の開始時にだけ設定を読み、進行中の確認やダウンロードの対象は変えない。
+      updater.allowPrerelease = this.getAllowPrerelease();
+      const result = await updater.checkForUpdates();
       if (this.stopped) {
         result?.cancellationToken?.cancel();
         // 終了中に返った自動 DL の reject も未処理にしない。

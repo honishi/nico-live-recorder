@@ -1,13 +1,9 @@
 /** debuggerから実mainへ注入する。関数外の値には依存せず、配布アプリ内の依存を使う。 */
 export function prepareRecordingMain(require, { origin, observePreviews = false }) {
   const { app, session } = require('electron');
-  // 内蔵Undiciを先に初期化する。npm版のrequire/setGlobalDispatcherはlegacy側も上書きする。
+  // 内蔵版が先に初期化されても、アプリが npm 版の Agent を設定することを確認する。
   void fetch('data:,initialize-native-dispatcher');
-  const nativeKey = Symbol.for('undici.globalDispatcher.1');
-  const nativeAgent = globalThis[nativeKey];
-  if (!nativeAgent?.dispatch) throw new Error('Native Undici dispatcher unavailable');
-  const { MockAgent, getGlobalDispatcher, setGlobalDispatcher } = require('undici');
-  const npmAgent = getGlobalDispatcher();
+  const { Agent, MockAgent, getGlobalDispatcher, setGlobalDispatcher } = require('undici');
   const agent = new MockAgent();
   agent.disableNetConnect();
   agent
@@ -16,23 +12,9 @@ export function prepareRecordingMain(require, { origin, observePreviews = false 
     .reply(302, '', { headers: { location: `${origin}/watch` } })
     .persist();
   setGlobalDispatcher(agent);
-  const legacyMock = globalThis[nativeKey];
-  const counts = { native: 0, npm: 0, mocked: 0 };
+  const counts = { watch: 0, segments: 0 };
   const localOrigins = new Set([new URL(origin).origin]);
   globalThis.__nlrTest.allowNetworkOrigin = (url) => localOrigins.add(new URL(url).origin);
-  const route = (real, mock, kind) => ({
-    dispatch(options, handler) {
-      if (localOrigins.has(String(options.origin))) {
-        counts[kind] += 1;
-        return real.dispatch(options, handler);
-      }
-      counts.mocked += 1;
-      return mock.dispatch(options, handler);
-    },
-  });
-  // ローカルの録画通信は各ランタイム本来のAgentへ通す。固定API応答だけをMockへ渡す。
-  setGlobalDispatcher(route(npmAgent, agent, 'npm'));
-  globalThis[nativeKey] = route(nativeAgent, legacyMock, 'native');
   globalThis.__nlrTest.agent = agent;
   globalThis.__nlrTest.networkDispatches = counts;
 
@@ -44,6 +26,16 @@ export function prepareRecordingMain(require, { origin, observePreviews = false 
   };
   app.setPath('userData', process.env.NLR_USER_DATA);
   app.whenReady().then(() => {
+    // bootstrap 前に通信先を制限する。Dispatcher を再設定すると本体の fetch の配線ミスを見逃す。
+    const real = getGlobalDispatcher();
+    if (!(real instanceof Agent)) throw new Error('main が npm 版 Agent を設定していません');
+    const dispatch = real.dispatch.bind(real);
+    real.dispatch = (options, handler) => {
+      if (!localOrigins.has(String(options.origin))) return agent.dispatch(options, handler);
+      if (options.path === '/watch') counts.watch += 1;
+      if (options.path.startsWith('/segment-')) counts.segments += 1;
+      return dispatch(options, handler);
+    };
     session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
       const protocol = new URL(details.url).protocol;
       callback({ cancel: !['file:', 'data:', 'devtools:'].includes(protocol) });

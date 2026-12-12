@@ -33,6 +33,7 @@ describe('UpdateChecker', () => {
   let updater: FakeUpdater;
   let checker: UpdateChecker;
   let busy: boolean;
+  let allowPrerelease: boolean;
   let prepare: ReturnType<typeof vi.fn<() => boolean>>;
   let flush: ReturnType<typeof vi.fn<() => Promise<void>>>;
   let flushHistory: ReturnType<typeof vi.fn<() => void>>;
@@ -43,6 +44,7 @@ describe('UpdateChecker', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     busy = false;
+    allowPrerelease = false;
     updater = new FakeUpdater();
     prepare = vi.fn(() => !busy);
     flushHistory = vi.fn();
@@ -50,12 +52,12 @@ describe('UpdateChecker', () => {
     warn = vi.fn();
     flush = vi.fn(() => flushUpdateState({ flush: flushHistory }, { flush: flushLog, warn }));
     recover = vi.fn();
-    checker = new UpdateChecker(updater as unknown as UpdateDriver, silentLogger, {
-      hasRecordings: () => busy,
-      prepare,
-      flush,
-      recover,
-    });
+    checker = new UpdateChecker(
+      updater as unknown as UpdateDriver,
+      silentLogger,
+      { hasRecordings: () => busy, prepare, flush, recover },
+      () => allowPrerelease,
+    );
     updater.checkForUpdates.mockResolvedValue(release(false));
   });
 
@@ -64,7 +66,7 @@ describe('UpdateChecker', () => {
     vi.useRealTimers();
   });
 
-  test('正式版だけ自動取得し、通常終了時は適用しない', () => {
+  test('既定では正式版だけ自動取得し、通常終了時は適用しない', () => {
     expect(updater).toMatchObject({
       autoDownload: true,
       autoInstallOnAppQuit: false,
@@ -72,6 +74,28 @@ describe('UpdateChecker', () => {
       allowPrerelease: false,
       allowDowngrade: false,
     });
+  });
+
+  test('プレリリースの設定を起動時・手動・定期の各確認に反映し、ダウングレードは許可しない', async () => {
+    const checks: { prerelease: boolean; downgrade: boolean }[] = [];
+    updater.checkForUpdates.mockImplementation(async () => {
+      checks.push({ prerelease: updater.allowPrerelease, downgrade: updater.allowDowngrade });
+      return release(false);
+    });
+
+    allowPrerelease = true;
+    checker.start();
+    await checker.check();
+    allowPrerelease = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    await checker.check();
+    allowPrerelease = true;
+    await vi.advanceTimersByTimeAsync(6 * 60 * 60_000);
+    expect(checks).toEqual([
+      { prerelease: true, downgrade: false },
+      { prerelease: false, downgrade: false },
+      { prerelease: true, downgrade: false },
+    ]);
   });
 
   test('起動時と6時間ごとに確認し、手動確認の連打は合流する', async () => {

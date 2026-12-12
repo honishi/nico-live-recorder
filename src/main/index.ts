@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { autoUpdater } from 'electron-updater';
 import { app, BrowserWindow, powerSaveBlocker, screen, shell } from 'electron';
+import { Agent, setGlobalDispatcher } from 'undici';
 import { IPC, type WindowBounds } from '../shared/types';
 import { AppLogger } from './app/app-logger';
 import { NicoAuth } from './app/auth';
@@ -14,6 +15,9 @@ import { AppTray, type TrayState } from './app/tray';
 import { UpdateChecker, flushUpdateState } from './app/update-checker';
 import { resolveFfmpegPath } from './core/nico/ffmpeg';
 import { configureProtoRootDir } from './vendor/nico-client/internal/protoLoader';
+
+// 読み込み順にかかわらず、内蔵 fetch と npm 版 request の HTTP 処理を修正済みの Undici に揃える。
+setGlobalDispatcher(new Agent());
 
 const WINDOW_MIN_WIDTH = 760;
 const WINDOW_MIN_HEIGHT = 520;
@@ -213,6 +217,7 @@ async function bootstrap(): Promise<void> {
         app.quit();
       },
     },
+    () => settings.get().allowPrerelease,
   );
   const ctx = {
     version: app.getVersion(),
