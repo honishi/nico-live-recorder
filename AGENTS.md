@@ -39,8 +39,9 @@ nico-live-recorder (ニコ生自動録画の Electron アプリ) で作業する
 
 ## 依存パッケージ
 
+- 「手順書に従って依存 package を更新して」などの依頼では、[依存パッケージの更新手順](docs/dependency-updates.md)に従い、このアプリでの脆弱性の実害を評価して対象とバージョンを絞り、更新・検証・結果報告まで行う。
 - Electron を更新するときは、[通信ランタイムの確認手順](docs/development.md#electron-更新時の通信ランタイムの確認)に従い、内蔵 Node.js・Undici の修正状況と通信の回帰を検証する。
-- 公開から 7 日未満のバージョンは `.npmrc` の `min-release-age` で弾かれる。最新版が入らないときは 1 つ前を使う。
+- 公開から 7 日未満のバージョンは `.npmrc` の `min-release-age` で弾かれる。旧版を選ぶ場合も、必要な修正が含まれることを確認する。
 - 新しい依存を足すときは install script の有無を確認し、必要なものだけ `package.json` の `allowScripts` で許可する。
 
 ## ニコニコ API の扱い
