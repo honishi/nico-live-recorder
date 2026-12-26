@@ -284,9 +284,10 @@ macOSの通知にはアプリの署名が必要です。`npm run dev` で使う 
 
 ## CI とリリース
 
+PR の確認から GitHub Release の下書き作成、プレリリースでの動作確認、正式公開までは[リリース手順](release.md)を参照してください。
+
 - PR と main への push で GitHub Actions (`.github/workflows/ci.yml`) が ubuntu と windows で format / lint / typecheck / test / build を実行します。macOS arm64 と Windows x64 では FFmpeg のビルドとパッケージ内実体の検証も行います。
-- `v0.1.0` のような `v` 始まりのタグを push すると、macOS (Apple Silicon) と Windows (x64) のパッケージを作り、下書きのリリースに添付します (`release.yml`)。内容を確認してから公開してください。
-- 本家の Release は macOS の署名・公証と、DMG / ZIP 展開後の Gatekeeper / FFmpeg 検証を必須にします。Windows は未署名の NSIS を作り、展開後の FFmpeg を検証します。手動実行ではリリースを作らず、検証済み成果物を Actions の artifact に保存します。必要な Secrets と検証手順は [mac-signing.md](mac-signing.md) を参照してください。
+- [Release](../.github/workflows/release.yml) は `v*` タグの push で配布物を検証し、下書きに添付します。手動実行では検証済みの成果物を Actions の artifact に保存します。署名・公証に必要な Secrets と検証手順は [mac-signing.md](mac-signing.md) を参照してください。
 - 公開ページ (https://honishi.github.io/nico-live-recorder/) は `site/` に置き、main への push で `pages.yml` が GitHub Pages へデプロイします。スクリーンショットとアイコンはリポジトリ内の原本 (`docs/images/recording-screen.jpg`、`build/icons/mac-256.png`) をデプロイ時に同梱します。ダウンロードボタンは表示時に GitHub API から最新リリースの `.dmg` / `Setup*.exe` を探してリンクし、取得できなければリリースページへ誘導します。成果物のファイル名の形を変えるときはページ側の判定も合わせてください。
 
 ### テストカバレッジ
@@ -316,8 +317,8 @@ macOSの通知にはアプリの署名が必要です。`npm run dev` で使う 
 - macOS ではウィンドウの close が before-quit より先に来るため、適用受付時にトレイ常駐の抑止を解除します。引き渡し後も通常終了と同じ `will-quit` で後片付けを進め、完了後に `app.exit(0)` を呼びます。Windows ではインストーラーに先に終了させられる可能性があり、その場合は引き渡し後のログ末尾まで保存できるとは限りません。通常終了時の自動適用フックには依存しません。
 - 適用エラーまたは保存待ちを含む120秒の無応答では、通常の再起動を要求します。遅延したネイティブ更新イベントとの競合を防ぐため、同じプロセスでは録画受付を再開しません。確認・DL の失敗では録画・監視を止めません。
 - 配信元は `electron-builder.yml` の `publish` に固定しています。アプリは生成された `app-update.yml` を読みます。ニコニコ用とは別の一時セッションで通信し、GitHub のトークンはアプリに持たせません。fork の配布先を変える場合は publish、更新画面のリリースURL、成果物の検証条件を合わせて変更します。
-- Release CI は従来どおり `--publish never` でビルド・署名・公証し、検証後に下書きへ添付します。インストーラーに加え `latest.yml` / `latest-mac.yml` と `*.blockmap` を公開します。更新情報のバージョン・サイズ・SHA-512、差分ファイル、アプリ内の配信元も `ffmpeg:verify-artifacts` で検証します。両OSのジョブ完了後に正式公開してください。
-- `package.json` のバージョンと `v` 始まりのタグを一致させ、正式リリースを Latest にします。下書きとダウングレードは常に対象外です。旧版に更新機能はないので、導入版への初回移行は手動です。
+- Release CI は `--publish never` でビルドし、検証後に下書きへ添付します。更新情報（`latest.yml` / `latest-mac.yml`）のバージョン・サイズ・SHA-512、差分ファイル（`*.blockmap`）、アプリ内の配信元も `ffmpeg:verify-artifacts` で検証します。
+- 下書きとダウングレードは常に対象外です。自動更新機能のない v0.4.1 以前からの初回移行は手動です。
 
 Windows の全ユーザー向けインストールでは、更新時も UAC の承認が必要になる場合があります。インストーラー起動後に元のアプリが終了するため、その後の UAC 拒否やインストーラー内の中断はアプリ側で復旧できず、監視が停止したままになる可能性があります。手動で起動して監視の再開を確認する必要があります。
 
@@ -327,9 +328,7 @@ Windows の全ユーザー向けインストールでは、更新時も UAC の�
 
 #### 更新の検証
 
-公開予定の成果物で試す場合は、両 OS の Release ジョブ完了後に下書きを Pre-release として公開します。この時点で誰でもダウンロードできます。
-設定項目のある旧版でプレリリースを有効にして「更新を確認」を押し、更新後のバージョンと設定・履歴の保持を確認します。
-問題がなければ同じタグと添付ファイルのまま Pre-release を解除し、Latest にします。同じバージョンは再取得されないため、修正が必要な場合はバージョンを上げます。
+本番の配布物を使う場合は[プレリリースと実機確認](release.md#プレリリースと実機確認)を参照してください。以下は開発時の自動テストと、試験用の配信先を使った詳細な検証です。
 
 Windows の試験用ビルド・環境分離・手動操作・記録方法は [Windows 自動更新の試験手順](windows-update-testing.md) にまとめています。2026-09-12の停止調査から最終試験までの結果と判断の根拠は [調査・検証記録](windows-update-investigation-2026-09-12.md) を参照してください。
 

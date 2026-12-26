@@ -15,6 +15,10 @@ nico-live-recorder (ニコ生自動録画の Electron アプリ) で作業する
 - 新機能の実装は必ずブランチを作って行う。ブランチ名は `do-something-cool` のようにハイフン区切り。
 - マージは `git merge --no-ff` で行い、マージコミットを残す。
 
+## リリース
+
+- リリース準備・プレリリース公開・正式公開の依頼では、[リリース手順](docs/release.md)に従う。準備は Draft までとし、プレリリース公開と正式公開はそれぞれユーザーの明示した範囲で行う。
+
 ## コミットメッセージ
 
 - Angular の conventional commit 形式 (`feat(scope): subject`) に準拠する。
