@@ -38,7 +38,7 @@ Electron 45 が内蔵する Node と同じ 24 系で、`min-release-age` など�
 
 開発・CI 用 Node.js は 24.24.0 に固定しています。
 配布アプリの Node.js は Electron が内蔵するため、`.node-version` の更新だけでは変更されません。
-Electron は 45.6.1 に固定しています（内蔵 Node.js 24.23.0・Undici 7.30.2）。
+Electron は 45.8.2 に固定しています（内蔵 Node.js 24.24.0・Undici 7.30.4）。
 メインプロセスの起動時に npm 版 Undici 8.14.1 の `setGlobalDispatcher(new Agent())` を実行し、
 内蔵 `fetch` と `vendor/nico-client/internal/httpClient.ts` の `request` で HTTP 処理を共有します。
 `install()` は使わず、グローバルの `fetch`・`WebSocket`・`Request`・`Response` は内蔵実装を維持します。
@@ -143,7 +143,14 @@ Windows・macOSの配布形式と残る手動確認は [issue #48](https://githu
 [HTTP/1.1 応答の読み取り中の切断でプロセスが終了する問題](https://github.com/nodejs/undici/security/advisories/GHSA-h5rf-4xrf-76mc)
 の影響を受けるため、起動時に修正済みの Agent を明示的に設定しました。
 依存の読み込み順で使用する Agent が変わるので、内蔵版が先に初期化される場合も検証します。
-内蔵版に 7.30.4 相当の修正が入ったら、明示設定を外せるか再評価してください。
+
+2026-12-27 の Electron 45.8.2 更新では、macOS arm64 の実体で Chromium 156.0.8078.159 と
+[修正済みの Undici 7.30.4](https://github.com/nodejs/undici/releases/tag/v7.30.4) を確認しました。
+明示設定を外した場合、内蔵 `fetch` を先に使うと内蔵版の Agent、npm 版を先に読み込むと
+npm 版の Agent が両方の HTTP 通信に使われました。切断対策としての必要性は解消しましたが、
+読み込み順によらず配布版で検証した通信経路を使うため、明示設定は維持します。
+視聴とタイムシフトには [ws 8.23.4](https://github.com/websockets/ws/releases/tag/8.23.4) を使い、
+受信上限を超えた圧縮データの展開と、多数の小さなデータ片の処理による負荷への修正を取り込みました。
 
 今後の Electron 更新でも、次の確認を行ってください。
 
