@@ -6,7 +6,7 @@ on:
 jobs:
   download:
     # Windowsランナーからffmpeg.orgへの接続がタイムアウトするため、取得を分離する。
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
       contents: read
