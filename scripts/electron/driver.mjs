@@ -79,8 +79,21 @@ function value(result) {
   return result.result?.value;
 }
 
+class MainEntryTimeout extends Error {}
+
+/** アプリの読み込み前にInspectorが停止した場合だけ、後始末を終えてから一度起動し直す。 */
+export async function launchElectron(options) {
+  try {
+    return await launchOnce(options);
+  } catch (error) {
+    if (!(error instanceof MainEntryTimeout)) throw error;
+    console.warn('Retrying Electron startup after Inspector timeout');
+    return launchOnce(options);
+  }
+}
+
 /** 本番コードにテスト用IPCを足さず、最初のmain文の実行前に隔離設定を注入する。 */
-export async function launchElectron({
+async function launchOnce({
   work,
   binary,
   executable,
@@ -210,10 +223,36 @@ export async function launchElectron({
     const main = await connect(await debuggerUrl(/Debugger listening on (ws:\/\/[^\s]+)/), sockets);
     main.events.on('Runtime.exceptionThrown', (event) => errors.push(event.exceptionDetails));
     await main.send('Runtime.enable');
-    const paused = once(main.events, 'Debugger.paused');
+    // --inspect-brk の暗黙の停止だけに頼らず、開発版ではElectronのローダー、配布版では本体で止める。
+    const entry = binary ? /\/out\/main\/index[.]js$/ : /\/default_app[.]asar\/main[.]js$/;
+    let entryScriptId;
+    const onScript = ({ url, scriptId }) => {
+      if (entry.test(url)) entryScriptId = scriptId;
+    };
+    main.events.on('Debugger.scriptParsed', onScript);
     await main.send('Debugger.enable');
+    const { breakpointId } = await main.send('Debugger.setBreakpointByUrl', {
+      urlRegex: entry.source,
+      lineNumber: 0,
+    });
+    const paused = once(main.events, 'Debugger.paused');
     await main.send('Runtime.runIfWaitingForDebugger');
-    const [pause] = await deadline(paused, 'main entry breakpoint');
+    const [pause] = await deadline(paused, 'main entry breakpoint').catch((error) => {
+      // 本体の起動失敗やクラッシュ、例外は再試行で隠さない。
+      if (entryScriptId || errors.length || child.exitCode !== null || child.signalCode !== null)
+        throw error;
+      throw new MainEntryTimeout('Timed out before parsing the main entry script', {
+        cause: error,
+      });
+    });
+    main.events.off('Debugger.scriptParsed', onScript);
+    // 暗黙の停止が先に届いても、同じスクリプトの先頭ならそのまま注入できる。
+    assert.equal(
+      pause.callFrames[0].location.scriptId,
+      entryScriptId,
+      `Unexpected pause: ${pause.reason}`,
+    );
+    await main.send('Debugger.removeBreakpoint', { breakpointId });
     const requireBase = binary
       ? 'process.resourcesPath + "/app.asar/package.json"'
       : JSON.stringify(path.join(root, 'package.json'));

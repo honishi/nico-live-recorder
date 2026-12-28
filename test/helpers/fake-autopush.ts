@@ -27,7 +27,8 @@ export interface FakeAutoPush {
  * (hello / register / unregister / ack / ping)
  */
 export async function startFakeAutoPush(): Promise<FakeAutoPush> {
-  const wss = new WebSocketServer({ port: 0 });
+  // 同じポートで別の HTTP サーバーが応答しないよう、接続先と同じアドレスを確保する。
+  const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(wss, 'listening');
   const port = (wss.address() as AddressInfo).port;
   const uaid = crypto.randomUUID();
