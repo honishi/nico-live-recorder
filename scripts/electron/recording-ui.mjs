@@ -5,7 +5,8 @@ export async function verifyRecordingUi(app, releaseSegments) {
   const waitForRequest = (visible) =>
     app.mainEvaluate(`new Promise(resolve => {
     const check = () => {
-      if (__nlrTest.previewRequests.at(-1)?.visible === ${visible}) {
+      const request = __nlrTest.previewRequests.at(-1);
+      if (request?.visible === ${visible} && (!request.visible || request.shown)) {
         __nlrTest.events.off('preview', check); resolve(true);
       }
     };
@@ -20,7 +21,7 @@ export async function verifyRecordingUi(app, releaseSegments) {
       `document.querySelector('.tab.active')?.firstChild.textContent.trim() === ${JSON.stringify(name)}`,
     );
   };
-  // 最初の映像は購読後に渡す。実FFmpegのJPEGをChromiumがdecodeして描画できることを確認する。
+  // 偽番組の映像は1セグメントだけなので、窓の表示後に届いた購読要求を待ってから渡す。
   await waitForRequest(true);
   releaseSegments();
   await app.waitForDom('document.querySelector(".rec-preview img")');

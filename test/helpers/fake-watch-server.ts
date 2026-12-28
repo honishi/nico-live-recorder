@@ -25,7 +25,8 @@ export interface FakeWatchServer {
  * startWatching に seat / stream / messageServer を返し、それ以外は記録するだけ
  */
 export async function startFakeWatchServer(options: WatchServerOptions): Promise<FakeWatchServer> {
-  const wss = new WebSocketServer({ port: 0 });
+  // macOS では全アドレスで待ち受けると、並列テストの IPv4 サーバーとポートが重なり得る。
+  const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(wss, 'listening');
   const port = (wss.address() as AddressInfo).port;
   const connections: FakeWatchServer['connections'] = [];

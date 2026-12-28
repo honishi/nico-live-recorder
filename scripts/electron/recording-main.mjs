@@ -42,10 +42,9 @@ export function prepareRecordingMain(require, { origin, observePreviews = false 
     });
   });
 
-  // 実際の子プロセスは差し替えず、終了後に残っていないことを親のテストから調べる。
   // 応答を差し替えず、rendererの購読・解除が実IPCへ届いた順序を記録する。
   if (observePreviews) {
-    const { ipcMain } = require('electron');
+    const { BrowserWindow, ipcMain } = require('electron');
     const handle = ipcMain.handle;
     globalThis.__nlrTest.previewRequests = [];
     globalThis.__nlrTest.events = new (require('node:events').EventEmitter)();
@@ -53,7 +52,10 @@ export function prepareRecordingMain(require, { origin, observePreviews = false 
       if (channel !== 'recording:preview') return handle.call(this, channel, listener);
       return handle.call(this, channel, (event, ...args) => {
         const result = listener(event, ...args);
-        globalThis.__nlrTest.previewRequests.push({ visible: args[1], image: !!result });
+        // 初回描画とウィンドウの表示は前後する。非表示中の要求は本体が購読を受け付けない。
+        const window = BrowserWindow.fromWebContents(event.sender);
+        const shown = !!window && window.isVisible() && !window.isMinimized();
+        globalThis.__nlrTest.previewRequests.push({ visible: args[1], shown });
         globalThis.__nlrTest.events.emit('preview');
         return result;
       });
